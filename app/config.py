@@ -7,6 +7,8 @@ BP_MAX_CACHED_PAGES:    maximum number of distinct pages held in memory (default
 BP_DATA_DIR:            directory used for on-disk page files (default ./data)
 BP_WRITE_DELAY_SECONDS: artificial delay injected into every disk write (default 0)
 BP_WRITE_FAIL:          when "true"/"1", every disk write fails (default false)
+BP_DELTA_CHECKPOINT_BYTES: journal size at which a full-page checkpoint is
+                          folded into <page>.page (default 0 = one page size)
 """
 
 from __future__ import annotations
@@ -55,13 +57,27 @@ class Settings:
     data_dir: str
     write_delay_seconds: float
     write_fail: bool
+    delta_checkpoint_bytes: int = 0
 
 
 def load_settings() -> Settings:
+    raw_checkpoint = os.environ.get("BP_DELTA_CHECKPOINT_BYTES")
+    if raw_checkpoint is None or raw_checkpoint == "":
+        delta_checkpoint_bytes = 0
+    else:
+        try:
+            delta_checkpoint_bytes = int(raw_checkpoint)
+        except ValueError as exc:
+            raise ValueError(
+                f"BP_DELTA_CHECKPOINT_BYTES must be an integer, got {raw_checkpoint!r}"
+            ) from exc
+        if delta_checkpoint_bytes < 0:
+            raise ValueError("BP_DELTA_CHECKPOINT_BYTES must be >= 0")
     return Settings(
         page_size=_env_int("BP_PAGE_SIZE", 4096),
         max_cached_pages=_env_int("BP_MAX_CACHED_PAGES", 4),
         data_dir=os.environ.get("BP_DATA_DIR", os.path.join(os.getcwd(), "data")),
         write_delay_seconds=_env_float("BP_WRITE_DELAY_SECONDS", 0.0),
         write_fail=_env_bool("BP_WRITE_FAIL", False),
+        delta_checkpoint_bytes=delta_checkpoint_bytes,
     )

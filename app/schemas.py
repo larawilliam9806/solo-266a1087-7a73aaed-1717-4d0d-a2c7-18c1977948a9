@@ -73,3 +73,29 @@ class Stats(BaseModel):
     dirty_pages: int
     cached_page_ids: list[str]
     faults: dict
+    write_accounting: dict
+
+
+class PageDiskInfo(BaseModel):
+    page_id: str
+    format: str
+    page_file: str
+    page_file_size: int
+    aux_file: str | None = None
+    aux_file_size: int
+    total_related_size: int
+    original_full_page_size: int
+    page_size: int
+    checkpoint_bytes: int
+    dlog_entries: int
+    size_bound: int
+
+
+class WriteAccounting(BaseModel):
+    page_file_bytes: int
+    aux_file_bytes: int
+    total_bytes: int
+    full_page_writes: int
+    delta_entries: int
+    checkpoints: int
+    write_calls: int

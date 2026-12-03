@@ -2,7 +2,10 @@ __pycache__/
 *.pyc
 .git/
 .pytest_cache/
+.ruff_cache/
 data/
+*.page
+*.dlog
 *.tmp
 .venv/
 venv/

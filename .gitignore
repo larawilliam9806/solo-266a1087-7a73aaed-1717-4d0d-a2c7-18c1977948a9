@@ -1,8 +1,10 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 data/
 *.page
+*.dlog
 *.tmp
 .venv/
 venv/

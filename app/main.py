@@ -10,8 +10,10 @@ from .pool import BufferPool, EvictionError, PageNotFound
 from .schemas import (
     FaultConfig,
     FlushResult,
+    PageDiskInfo,
     PageView,
     Stats,
+    WriteAccounting,
     WritePageRequest,
     WriteResult,
     b64encode,
@@ -24,7 +26,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     faults = FaultController(
         delay_seconds=settings.write_delay_seconds, fail=settings.write_fail
     )
-    storage = PageStorage(settings.data_dir, settings.page_size, faults)
+    storage = PageStorage(
+        settings.data_dir,
+        settings.page_size,
+        faults,
+        checkpoint_bytes=settings.delta_checkpoint_bytes or None,
+    )
     bp = BufferPool(storage, faults, settings.max_cached_pages)
 
     app = FastAPI(
@@ -102,6 +109,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/stats", response_model=Stats)
     def get_stats() -> Stats:
         return Stats(**bp.stats())
+
+    @app.get("/pages/{page_id}/disk", response_model=PageDiskInfo)
+    def get_page_disk(page_id: str) -> PageDiskInfo:
+        try:
+            return PageDiskInfo(**bp.disk_info(page_id))
+        except InvalidPageId as exc:
+            raise _invalid_page(exc) from exc
+        except PageNotFound as exc:
+            raise HTTPException(
+                status_code=404, detail=f"page {exc.args[0]!r} does not exist"
+            ) from exc
+
+    @app.get("/admin/write-accounting", response_model=WriteAccounting)
+    def get_write_accounting() -> WriteAccounting:
+        return WriteAccounting(**bp.stats()["write_accounting"])
+
+    @app.post("/admin/write-accounting/reset", response_model=WriteAccounting)
+    def reset_write_accounting() -> WriteAccounting:
+        return WriteAccounting(**bp.reset_write_accounting())
 
     @app.post("/admin/faults")
     def configure_faults(body: FaultConfig) -> dict:

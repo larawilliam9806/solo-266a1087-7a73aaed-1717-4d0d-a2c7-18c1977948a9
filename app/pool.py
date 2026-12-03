@@ -85,7 +85,20 @@ class BufferPool:
             "dirty_pages": dirty,
             "cached_page_ids": cached,
             "faults": self._faults.snapshot(),
+            "write_accounting": self._storage.accounting.snapshot(),
         }
+
+    def disk_info(self, page_id: str) -> dict:
+        """On-disk file sizes/format for one page (delta demo/verification)."""
+        validate_page_id(page_id)
+        if not self._storage.exists(page_id):
+            raise PageNotFound(page_id)
+        return self._storage.disk_info(page_id)
+
+    def reset_write_accounting(self) -> dict:
+        """Zero the storage write-byte counters (used by the write-volume demo)."""
+        self._storage.accounting.reset()
+        return self._storage.accounting.snapshot()
 
     # ------------------------------------------------------------ primitives
     def _touch_locked(self, page_id: str) -> None:
